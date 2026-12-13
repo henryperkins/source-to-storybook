@@ -114,5 +114,12 @@ Solstice’s Reflection look is thoughtful, botanical, and editorial. Paper and 
 - ReflectionCard uses topic/actions slots; FlowSidePanel is an unframed companion column. JournalTarotBasis takes application-supplied cards and real destinations. Astrology facts, reading interpretation, account actions, and persistence belong to consumers, never the library.
 - The product previews use local illustrative state only; they are not real astrology calculations, AI readings, accounts, or permanent journal storage.
 
+- Every saving/deletion preview must say it is preview-only and resets on reload, including success feedback. Preview state is React memory, not persistent browser storage.
+- Consumers own persistence through callbacks on their application compositions; fields retain native value/onChange and rows use actions slots. Never add storage SDKs or onSave/onDelete props to primitives just to implement app workflows. Await callback success, block concurrent submissions, preserve drafts/rows on failure, confirm deletion, and announce pending/error/success accessibly. See the Persistence via app-owned callbacks example in component-usage.md.
+
+## Forms and command
+- Build validated forms with `Form` + `FormField` + `FormItem` (react-hook-form, zod via `@hookform/resolvers`). Never hand-wire `aria-invalid` or error ids; `FormControl` does it.
+- Use `Combobox` for long searchable option lists, `Select` for short ones, and `CommandDialog` for ⌘K navigation/actions. Give every `CommandInput` an `aria-label`.
+
 
 <!-- END THIRD-PARTY LIBRARY CONTENT: design-system/agent-transaction-99232c -->

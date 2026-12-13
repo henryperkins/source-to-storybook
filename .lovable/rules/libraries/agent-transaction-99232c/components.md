@@ -770,7 +770,7 @@ import { AstrologyCompactInput } from "@/design-system/solstice";
 import { AstrologyResponsiveReflectionField } from "@/design-system/agent-transaction-99232c"
 ```
 
-Use a labeled editable reflection textarea. Accessibility: Hint is connected via aria-describedby; existing descriptions are preserved.
+Use a labeled editable reflection textarea. Accessibility: Hint is connected via aria-describedby; existing descriptions are preserved. Persistence belongs to application-owned asynchronous callbacks; preview saving resets on reload.
 
 **Props:**
 
@@ -788,10 +788,91 @@ import { AstrologyResponsiveReflectionField } from "@/design-system/solstice";
 <AstrologyResponsiveReflectionField label="Your reflection" hint="Start wherever you are." name="reflection" />
 ```
 
+_App-owned save and confirmed delete callbacks_
+```tsx
+import { useRef, useState } from "react";
+import { AstrologyResponsiveReflectionField, Button, JournalEntryRow,
+  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogCancel } from "@/design-system/solstice";
+
+interface JournalEditorProps {
+  entryId: string;
+  initialText: string;
+  onSave: (entryId: string, text: string) => Promise<void>;
+  onDelete: (entryId: string) => Promise<void>;
+}
+
+// Application code, not a Solstice export. The app supplies storage callbacks.
+export function JournalEditor({ entryId, initialText, onSave, onDelete }: JournalEditorProps) {
+  const [text, setText] = useState(initialText);
+  const [storedText, setStoredText] = useState(initialText);
+  const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [deleted, setDeleted] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const inFlight = useRef(false);
+
+  async function mutate(kind: "save" | "delete") {
+    if (inFlight.current || deleted || (kind === "save" && !text.trim())) return;
+    const submittedText = text;
+    inFlight.current = true;
+    setPending(kind);
+    setError("");
+    setStatus("");
+    try {
+      if (kind === "save") {
+        await onSave(entryId, submittedText);
+        setStoredText(submittedText);
+        setStatus("Saved to journal.");
+      } else {
+        await onDelete(entryId);
+        setDeleted(true);
+        setConfirmOpen(false);
+        setStatus("Entry deleted.");
+      }
+    } catch {
+      setError(kind === "save" ? "Could not save. Your draft is still here; try again." : "Could not delete. Your entry is still here; try again.");
+    } finally {
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  return <section className="space-y-3" aria-label="Journal editor">
+    {!deleted && <>
+      <form className="space-y-3" onSubmit={event => { event.preventDefault(); void mutate("save"); }}>
+        <AstrologyResponsiveReflectionField label="Your reflection" value={text}
+          disabled={pending !== null} onChange={event => { setText(event.target.value); setStatus(""); setError(""); }} />
+        <Button type="submit" loading={pending === "save"} disabled={pending !== null || !text.trim()}>Save reflection</Button>
+      </form>
+      <JournalEntryRow source="Notes" title="A quiet moment" excerpt={storedText} metadata="Personal journal" actions={
+        <AlertDialog open={confirmOpen} onOpenChange={open => { if (!inFlight.current) setConfirmOpen(open); }}>
+          <AlertDialogTrigger asChild><Button variant="ghost" disabled={pending !== null}>Delete entry</Button></AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Delete this entry?</AlertDialogTitle><AlertDialogDescription>This permanently removes the entry from your journal.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending !== null}>Keep entry</AlertDialogCancel>
+              <Button variant="destructive" loading={pending === "delete"} disabled={pending !== null} onClick={() => void mutate("delete")}>Confirm deletion</Button>
+            </AlertDialogFooter>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </AlertDialogContent>
+        </AlertDialog>
+      } />
+    </>}
+    <p role="status" className="text-sm text-muted-foreground">{status}</p>
+    {error && !confirmOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </section>;
+}
+```
+
 **Avoid:**
 
 - Hint is connected via aria-describedby; existing descriptions are preserved.
 - Do not replace semantic controls with clickable divs or invent application data.
+- Do not add storage SDKs or onSave/onDelete props to these primitives; pass callbacks to an application composition.
+- Do not announce save/delete success before the callback resolves, discard a draft on failure, or treat preview state as durable storage.
 
 ### AstrologySidePanelContent
 
@@ -2577,7 +2658,7 @@ import { Input, Label } from "@/design-system/solstice";
 import { JournalEntryRow } from "@/design-system/agent-transaction-99232c"
 ```
 
-Present an unframed journal entry with application-provided actions. Accessibility: Use an appropriate page heading hierarchy and explicit action labels.
+Present an unframed journal entry with application-provided actions. Accessibility: Use an appropriate page heading hierarchy and explicit action labels. Persistence belongs to application-owned asynchronous callbacks; preview saving resets on reload.
 
 **Props:**
 
@@ -2598,10 +2679,91 @@ import { JournalEntryRow } from "@/design-system/solstice";
 <JournalEntryRow source="Notes" title="A quiet moment" excerpt="Room to pause." metadata="Nov 3" />
 ```
 
+_App-owned save and confirmed delete callbacks_
+```tsx
+import { useRef, useState } from "react";
+import { AstrologyResponsiveReflectionField, Button, JournalEntryRow,
+  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogCancel } from "@/design-system/solstice";
+
+interface JournalEditorProps {
+  entryId: string;
+  initialText: string;
+  onSave: (entryId: string, text: string) => Promise<void>;
+  onDelete: (entryId: string) => Promise<void>;
+}
+
+// Application code, not a Solstice export. The app supplies storage callbacks.
+export function JournalEditor({ entryId, initialText, onSave, onDelete }: JournalEditorProps) {
+  const [text, setText] = useState(initialText);
+  const [storedText, setStoredText] = useState(initialText);
+  const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [deleted, setDeleted] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const inFlight = useRef(false);
+
+  async function mutate(kind: "save" | "delete") {
+    if (inFlight.current || deleted || (kind === "save" && !text.trim())) return;
+    const submittedText = text;
+    inFlight.current = true;
+    setPending(kind);
+    setError("");
+    setStatus("");
+    try {
+      if (kind === "save") {
+        await onSave(entryId, submittedText);
+        setStoredText(submittedText);
+        setStatus("Saved to journal.");
+      } else {
+        await onDelete(entryId);
+        setDeleted(true);
+        setConfirmOpen(false);
+        setStatus("Entry deleted.");
+      }
+    } catch {
+      setError(kind === "save" ? "Could not save. Your draft is still here; try again." : "Could not delete. Your entry is still here; try again.");
+    } finally {
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  return <section className="space-y-3" aria-label="Journal editor">
+    {!deleted && <>
+      <form className="space-y-3" onSubmit={event => { event.preventDefault(); void mutate("save"); }}>
+        <AstrologyResponsiveReflectionField label="Your reflection" value={text}
+          disabled={pending !== null} onChange={event => { setText(event.target.value); setStatus(""); setError(""); }} />
+        <Button type="submit" loading={pending === "save"} disabled={pending !== null || !text.trim()}>Save reflection</Button>
+      </form>
+      <JournalEntryRow source="Notes" title="A quiet moment" excerpt={storedText} metadata="Personal journal" actions={
+        <AlertDialog open={confirmOpen} onOpenChange={open => { if (!inFlight.current) setConfirmOpen(open); }}>
+          <AlertDialogTrigger asChild><Button variant="ghost" disabled={pending !== null}>Delete entry</Button></AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Delete this entry?</AlertDialogTitle><AlertDialogDescription>This permanently removes the entry from your journal.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending !== null}>Keep entry</AlertDialogCancel>
+              <Button variant="destructive" loading={pending === "delete"} disabled={pending !== null} onClick={() => void mutate("delete")}>Confirm deletion</Button>
+            </AlertDialogFooter>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </AlertDialogContent>
+        </AlertDialog>
+      } />
+    </>}
+    <p role="status" className="text-sm text-muted-foreground">{status}</p>
+    {error && !confirmOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </section>;
+}
+```
+
 **Avoid:**
 
 - Use an appropriate page heading hierarchy and explicit action labels.
 - Do not replace semantic controls with clickable divs or invent application data.
+- Do not add storage SDKs or onSave/onDelete props to these primitives; pass callbacks to an application composition.
+- Do not announce save/delete success before the callback resolves, discard a draft on failure, or treat preview state as durable storage.
 
 ### JournalFilterChip
 
@@ -4278,7 +4440,7 @@ import { TarotFlowProgress } from "@/design-system/solstice";
 import { TarotQuestionField } from "@/design-system/agent-transaction-99232c"
 ```
 
-Use a labeled question editor in a reading sequence. Accessibility: Use a persistent label, not a placeholder; preserve keyboard input and textarea semantics.
+Use a labeled question editor in a reading sequence. Accessibility: Use a persistent label, not a placeholder; preserve keyboard input and textarea semantics. Persistence belongs to application-owned asynchronous callbacks; preview saving resets on reload.
 
 **Props:**
 
@@ -4296,10 +4458,91 @@ import { TarotQuestionField } from "@/design-system/solstice";
 <TarotQuestionField label="Your question" hint="One question is enough." name="question" />
 ```
 
+_App-owned save and confirmed delete callbacks_
+```tsx
+import { useRef, useState } from "react";
+import { AstrologyResponsiveReflectionField, Button, JournalEntryRow,
+  AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogCancel } from "@/design-system/solstice";
+
+interface JournalEditorProps {
+  entryId: string;
+  initialText: string;
+  onSave: (entryId: string, text: string) => Promise<void>;
+  onDelete: (entryId: string) => Promise<void>;
+}
+
+// Application code, not a Solstice export. The app supplies storage callbacks.
+export function JournalEditor({ entryId, initialText, onSave, onDelete }: JournalEditorProps) {
+  const [text, setText] = useState(initialText);
+  const [storedText, setStoredText] = useState(initialText);
+  const [pending, setPending] = useState<"save" | "delete" | null>(null);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [deleted, setDeleted] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const inFlight = useRef(false);
+
+  async function mutate(kind: "save" | "delete") {
+    if (inFlight.current || deleted || (kind === "save" && !text.trim())) return;
+    const submittedText = text;
+    inFlight.current = true;
+    setPending(kind);
+    setError("");
+    setStatus("");
+    try {
+      if (kind === "save") {
+        await onSave(entryId, submittedText);
+        setStoredText(submittedText);
+        setStatus("Saved to journal.");
+      } else {
+        await onDelete(entryId);
+        setDeleted(true);
+        setConfirmOpen(false);
+        setStatus("Entry deleted.");
+      }
+    } catch {
+      setError(kind === "save" ? "Could not save. Your draft is still here; try again." : "Could not delete. Your entry is still here; try again.");
+    } finally {
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  return <section className="space-y-3" aria-label="Journal editor">
+    {!deleted && <>
+      <form className="space-y-3" onSubmit={event => { event.preventDefault(); void mutate("save"); }}>
+        <AstrologyResponsiveReflectionField label="Your reflection" value={text}
+          disabled={pending !== null} onChange={event => { setText(event.target.value); setStatus(""); setError(""); }} />
+        <Button type="submit" loading={pending === "save"} disabled={pending !== null || !text.trim()}>Save reflection</Button>
+      </form>
+      <JournalEntryRow source="Notes" title="A quiet moment" excerpt={storedText} metadata="Personal journal" actions={
+        <AlertDialog open={confirmOpen} onOpenChange={open => { if (!inFlight.current) setConfirmOpen(open); }}>
+          <AlertDialogTrigger asChild><Button variant="ghost" disabled={pending !== null}>Delete entry</Button></AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Delete this entry?</AlertDialogTitle><AlertDialogDescription>This permanently removes the entry from your journal.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending !== null}>Keep entry</AlertDialogCancel>
+              <Button variant="destructive" loading={pending === "delete"} disabled={pending !== null} onClick={() => void mutate("delete")}>Confirm deletion</Button>
+            </AlertDialogFooter>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </AlertDialogContent>
+        </AlertDialog>
+      } />
+    </>}
+    <p role="status" className="text-sm text-muted-foreground">{status}</p>
+    {error && !confirmOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </section>;
+}
+```
+
 **Avoid:**
 
 - Use a persistent label, not a placeholder; preserve keyboard input and textarea semantics.
 - Do not replace semantic controls with clickable divs or invent application data.
+- Do not add storage SDKs or onSave/onDelete props to these primitives; pass callbacks to an application composition.
+- Do not announce save/delete success before the callback resolves, discard a draft on failure, or treat preview state as durable storage.
 
 ### TextLink
 

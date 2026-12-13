@@ -174,5 +174,41 @@ export {
   type PolicyCheck,
   type PolicyCheckResult,
 } from "./components/ui/agent-action-card";
+export {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormDescription,
+  FormMessage,
+  useFormField,
+  type FormItemProps,
+  type FormLabelProps,
+  type FormControlProps,
+  type FormDescriptionProps,
+  type FormMessageProps,
+} from "./components/ui/form";
+export {
+  Command,
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+  CommandShortcut,
+  CommandSeparator,
+  type CommandProps,
+  type CommandDialogProps,
+  type CommandInputProps,
+  type CommandListProps,
+  type CommandEmptyProps,
+  type CommandGroupProps,
+  type CommandItemProps,
+  type CommandShortcutProps,
+  type CommandSeparatorProps,
+} from "./components/ui/command";
+export { Combobox, type ComboboxProps, type ComboboxOption } from "./components/ui/combobox";
 export { SOLSTICE_VERSION } from "./version";
 export { cn } from "./lib/utils";
